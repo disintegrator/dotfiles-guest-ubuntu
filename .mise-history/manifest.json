@@ -8,6 +8,12 @@
       "variants": []
     },
     {
+      "path": "home/.aliases.sh",
+      "autosave": true,
+      "encrypt": false,
+      "variants": []
+    },
+    {
       "path": "home/.config/atuin/config.toml",
       "autosave": true,
       "encrypt": false,
@@ -38,13 +44,7 @@
       "variants": []
     },
     {
-      "path": "home/.zshrc",
-      "autosave": true,
-      "encrypt": false,
-      "variants": []
-    },
-    {
-      "path": "home/.aliases.sh",
+      "path": "home/.gitconfig",
       "autosave": true,
       "encrypt": false,
       "variants": []
@@ -56,7 +56,7 @@
       "variants": []
     },
     {
-      "path": "home/.gitconfig",
+      "path": "home/.zshrc",
       "autosave": true,
       "encrypt": false,
       "variants": []
@@ -72,8 +72,11 @@
   "recipients": [],
   "permissions": {
     "config/config.toml": 436,
+    "config/dotfiles": 509,
+    "config/dotfiles/go": 509,
     "config/tasks": 509,
     "config/tasks/bootstrap.sh": 500,
+    "home/.aliases.sh": 436,
     "home/.config": 509,
     "home/.config/atuin": 509,
     "home/.config/atuin/config.toml": 436,
@@ -84,10 +87,9 @@
     "home/.config/procs": 509,
     "home/.config/procs/config.toml": 436,
     "home/.config/starship.toml": 436,
-    "home/.zshrc": 436,
-    "home/.aliases.sh": 436,
-    "home/.zshenv": 436,
     "home/.gitconfig": 436,
+    "home/.zshenv": 436,
+    "home/.zshrc": 436,
     "home/functions.zsh": 436
   }
 }
