@@ -82,6 +82,9 @@ run = [
   '[ "$(getent passwd "$USER" | cut -d: -f7)" = /usr/bin/zsh ] || sudo chsh -s /usr/bin/zsh "$USER"',
 ]
 
+[bootstrap.services.mise-history]
+builtin = "history-watch"
+
 [bootstrap.services.tailscaled]
 state = "running"
 enabled = true
