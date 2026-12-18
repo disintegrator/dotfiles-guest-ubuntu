@@ -15,3 +15,6 @@
 [url "https://github.com/"]
 	insteadOf = git@github.com:
 	insteadOf = ssh://git@github.com/
+[user]
+	name = Georges Haidar
+	email = ghaidar0@gmail.com
