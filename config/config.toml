@@ -181,7 +181,7 @@ jq = "latest"
 neovim = "latest"
 node = { version = "lts", auto_update = true }
 "npm:@getpaseo/cli" = { version = "latest", auto_update = true }
-opencode = { version = "latest", allow_builds = ["@opencode/cli"] }
+opencode = { version = "latest", auto_update = true }
 pitchfork = "latest"
 ripgrep = "latest"
 starship = "latest"
