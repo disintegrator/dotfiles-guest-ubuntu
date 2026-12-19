@@ -165,6 +165,10 @@ unit = "go-tmp-clean"
 # Rendered per machine: Go's env file takes no ~ or $HOME, so the path must be absolute.
 "~/.config/go/env" = { source = "dotfiles/go/env.tera", mode = "template" }
 
+# Once the iron-proxy gateway is configured (proxy_setup in tasks/bootstrap.sh),
+# installs from GitHub and Google (most of these, gcloud included) need ets-iron
+# running on the host. "CONNECT tunnel failed, response 403" means it is down:
+# start it there, nothing in this guest needs changing.
 [tools]
 atuin = { version = "latest", auto_update = true }
 aube = "latest"
@@ -173,6 +177,10 @@ btop = "latest"
 claude = { version = "latest", auto_update = true }
 eza = "latest"
 fd = "latest"
+# Google Cloud SDK: gcloud, gsutil and bq. The Linux archives bundle their own
+# Python. It never holds a Google credential: proxy_setup in tasks/bootstrap.sh
+# points it at placeholders that iron-proxy swaps on the host.
+gcloud = "latest"
 gh = { version = "latest", auto_update = true }
 "github:dalance/procs" = "latest"
 "github:max-sixty/worktrunk" = "latest"

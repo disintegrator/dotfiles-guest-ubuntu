@@ -88,15 +88,38 @@ EOF2
 fstrim_schedule
 
 # Optionally route the machine through the iron-proxy gateway. This relies on
-# the host running iron-proxy with a tunnel listener (see dotfiles-host), so it
-# is opt-in. Once opted in, re-runs reconcile the files without prompting.
+# the host running iron-proxy with a tunnel listener, and ets-iron to swap the
+# GitHub and Google Cloud placeholders for live tokens (see dotfiles-host), so
+# it is opt-in. Once opted in, re-runs reconcile the files and only prompt for
+# answers they have not recorded yet.
+#
+# Once it is on, failures on GitHub and *.googleapis.com hosts nearly always
+# need fixing on the host, not here:
+#   - "CONNECT tunnel failed, response 403" (other hosts still work): ets-iron
+#     is not running on the host. iron-proxy fails closed, so until it is up,
+#     gh, gcloud and installing tools from GitHub (most of [tools]) fail too.
+#   - HTTP 503: the provider is not logged in on the host (gh or gcloud). Just
+#     after a login it can take about 15 seconds to recover by itself.
+#   - HTTP 403 from the proxy: the request carried a credential other than the
+#     placeholder, or went over plain http://. Tokens are only injected on TLS.
 proxy_setup() {
   # 100.64.0.0/10 is the CGNAT range Tailscale assigns from; .ts.net is MagicDNS.
   local no_proxy="localhost,127.0.0.1,::1,.ts.net,100.64.0.0/10"
   local ca_dst="/usr/local/share/ca-certificates/iron-ca.crt"
   local ca_src="$HOME/iron-ca.crt"
   local apt_conf="/etc/apt/apt.conf.d/99-proxy"
-  local fqdn host suffix proxy_url=""
+  # Google Cloud stubs. Neither holds a secret: Google client libraries
+  # (Application Default Credentials) and gsutil "refresh" these stub refresh
+  # tokens at https://oauth2.googleapis.com/token, which the host answers itself
+  # with the __secret_gcloud_token placeholder. ets-iron then swaps that
+  # placeholder for a live access token on requests to *.googleapis.com.
+  # Known limitation: the host stubs every token request, ID-token exchanges
+  # (target_audience) included, so no real Google ID token can be had here,
+  # e.g. to call private Cloud Run services. Java SDKs are not covered either:
+  # JVMs ignore HTTPS_PROXY and the system CA bundle.
+  local gcp_adc="/etc/iron-proxy/gcp-stub-adc.json"
+  local gsutil_boto="/etc/iron-proxy/gsutil.boto"
+  local fqdn host suffix proxy_url="" gcp_project=""
   # Prefer the Tailscale MagicDNS name, since scp will go over Tailscale SSH.
   fqdn=$(tailscale status --self --json 2>/dev/null | jq -r '.Self.DNSName | rtrimstr(".")' 2>/dev/null) || true
   if [[ -n ${fqdn:-} && $fqdn != null ]]; then
@@ -122,8 +145,13 @@ proxy_setup() {
       heading "Optional: iron-proxy gateway"
       echo
       echo "Routes this machine's HTTP(S) traffic through the host's iron-proxy,"
-      echo "which injects real API tokens in place of the placeholder values."
-      echo "Requires iron-proxy running on the host with a tunnel listener."
+      echo "which swaps placeholder credentials (GitHub, Google Cloud, OpenRouter)"
+      echo "for the real ones on the way out, so none are stored here."
+      echo "Requires iron-proxy (with a tunnel listener) and ets-iron on the host."
+      echo
+      echo "If GitHub or Google Cloud requests later fail with \"CONNECT tunnel"
+      echo "failed, response 403\", ets-iron is not running on the host: start it"
+      echo "there. HTTP 503 means the provider is not logged in on the host."
     } | gum style --border rounded --border-foreground "$pink" --padding "1 2"
     if ! gum confirm --default=false --affirmative "Configure" --negative "Skip" "Configure the proxy now?"; then
       info "Skipped proxy setup. Run 'mise run bootstrap' again to configure it later."
@@ -165,6 +193,47 @@ proxy_setup() {
     info "Using proxy" url "$proxy_url"
   fi
 
+  # The default Google Cloud project is machine-specific and optional. Like the
+  # gateway, it is asked for once and then read back from a file this function
+  # writes: the stub credentials, as their quota_project_id. To change it later,
+  # delete that file and re-run 'mise run bootstrap' interactively.
+  if [[ -f $gcp_adc ]]; then
+    gcp_project=$(jq -r '.quota_project_id // empty' "$gcp_adc" 2>/dev/null) || gcp_project=""
+  elif [[ -t 0 ]]; then
+    while :; do
+      gcp_project=$(gum input --header "Default Google Cloud project for gcloud and the SDKs (optional; leave empty for none)" \
+        --placeholder "my-project") || gcp_project=""
+      [[ -z $gcp_project || $gcp_project =~ ^[a-z][a-z0-9.:-]*[a-z0-9]$ ]] && break
+      warn "Not a valid Google Cloud project ID" project "$gcp_project"
+    done
+  else
+    info "No TTY; writing the Google Cloud stubs without a default project" path "$gcp_adc"
+  fi
+
+  # With a project, client libraries also send it as X-Goog-User-Project, which
+  # many APIs require for user credentials such as the host's gcloud login.
+  write_root_file "$gcp_adc" "$(jq -n --arg project "$gcp_project" \
+    '{type: "authorized_user", client_id: "stub", client_secret: "stub", refresh_token: "stub"}
+     + if $project == "" then {} else {quota_project_id: $project} end')" || true
+
+  # gsutil ignores CLOUDSDK_AUTH_ACCESS_TOKEN and reads credentials only from
+  # boto config, so it gets its own stub refresh token (via BOTO_CONFIG below).
+  write_root_file "$gsutil_boto" "$(cat <<EOF2
+[Credentials]
+gs_oauth2_refresh_token = stub
+EOF2
+)" || true
+
+  # Project variables are exported only when a default project was given.
+  # CLOUDSDK_CORE_PROJECT outranks 'gcloud config set project' (gcloud warns
+  # when that happens), while --project still wins. Each value starts with a
+  # newline so that it adds lines to the files below, or nothing.
+  local project_profile="" project_env=""
+  if [[ -n $gcp_project ]]; then
+    printf -v project_profile '\nexport CLOUDSDK_CORE_PROJECT="%s"\nexport GOOGLE_CLOUD_PROJECT="%s"' "$gcp_project" "$gcp_project"
+    printf -v project_env '\nCLOUDSDK_CORE_PROJECT=%s\nGOOGLE_CLOUD_PROJECT=%s' "$gcp_project" "$gcp_project"
+  fi
+
   write_root_file "$apt_conf" "$(cat <<EOF2
 Acquire::http::Proxy "${proxy_url}";
 Acquire::https::Proxy "${proxy_url}";
@@ -184,12 +253,22 @@ export UV_SYSTEM_CERTS=1
 export NODE_USE_ENV_PROXY=1
 export SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt"
 export REQUESTS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
+# grpcio (Python gRPC) ignores SSL_CERT_FILE and ships its own roots.
+export GRPC_DEFAULT_SSL_ROOTS_FILE_PATH="/etc/ssl/certs/ca-certificates.crt"
 # Placeholders that iron-proxy swaps for the real secrets on the way out.
-# The guest never holds the real tokens.
+# The guest never holds the real tokens. "CONNECT tunnel failed, response 403"
+# on GitHub or Google hosts means ets-iron is not running on the host.
 export GITHUB_TOKEN="__secret_github_token"
 export GH_TOKEN="__secret_github_token"
 export MISE_GITHUB_TOKEN="__secret_github_token"
 export OPENROUTER_KEY="__secret_openrouter_key"
+# Google Cloud: client libraries trade the stub credentials for the placeholder,
+# gcloud and bq send it as is, and gsutil reads its stub from BOTO_CONFIG.
+# gcloud, gsutil and bq bundle a CA list that lacks the proxy CA.
+export GOOGLE_APPLICATION_CREDENTIALS="${gcp_adc}"
+export CLOUDSDK_AUTH_ACCESS_TOKEN="__secret_gcloud_token"
+export CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE="/etc/ssl/certs/ca-certificates.crt"
+export BOTO_CONFIG="${gsutil_boto}"${project_profile}
 EOF2
 )" || true
 
@@ -206,10 +285,15 @@ UV_SYSTEM_CERTS=1
 NODE_USE_ENV_PROXY=1
 SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 REQUESTS_CA_BUNDLE=/etc/ssl/certs/ca-certificates.crt
+GRPC_DEFAULT_SSL_ROOTS_FILE_PATH=/etc/ssl/certs/ca-certificates.crt
 GITHUB_TOKEN=__secret_github_token
 GH_TOKEN=__secret_github_token
 MISE_GITHUB_TOKEN=__secret_github_token
 OPENROUTER_KEY=__secret_openrouter_key
+GOOGLE_APPLICATION_CREDENTIALS=${gcp_adc}
+CLOUDSDK_AUTH_ACCESS_TOKEN=__secret_gcloud_token
+CLOUDSDK_CORE_CUSTOM_CA_CERTS_FILE=/etc/ssl/certs/ca-certificates.crt
+BOTO_CONFIG=${gsutil_boto}${project_env}
 EOF2
 )"; then
     systemctl --user daemon-reload
