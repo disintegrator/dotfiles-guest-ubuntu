@@ -327,6 +327,9 @@ paseo_post() {
   hostnames=$(jq -cn --arg h "$host" --arg f "$fqdn" '[$h, $f]')
   origins=$(jq -cn --arg f "$fqdn" '["https://app.paseo.sh", "https://\($f)"]')
   
+  # Loopback only: the tailnet reaches Paseo through `tailscale serve` (the
+  # paseo-tailscale unit), never by binding the tailnet IP directly.
+  paseo daemon config set daemon.listen "127.0.0.1:6767" >/dev/null
   paseo daemon config set daemon.hostnames "$hostnames" >/dev/null
   paseo daemon config set daemon.cors.allowedOrigins "$origins" >/dev/null
   paseo daemon config set features.webUi.enabled true >/dev/null
