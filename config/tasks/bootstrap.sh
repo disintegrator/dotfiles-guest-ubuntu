@@ -346,6 +346,7 @@ start_services() {
     dev.mise.opencode-tailscale.service
     dev.mise.paseo-tailscale.service
     dev.mise.pitchfork-tailscale.service
+    dev.mise.pi-roam.service
     dev.mise.pi-roam-tailscale.service
   )
   if systemctl --user start "${units[@]}"; then

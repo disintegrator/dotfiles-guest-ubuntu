@@ -135,8 +135,23 @@ restart = "always"
 restart_sec = "5"
 start = false
 
+# pi-roam refuses requests for host names it doesn't know, so the tailnet name
+# (with the port Tailscale Serve fronts it on) is passed as --public-host. It
+# still listens on 127.0.0.1 only. `$$` is systemd's escape for a literal `$`.
+# The pi-roam command itself comes from its own installer, not from [tools].
+[bootstrap.linux.systemd.units.pi-roam]
+description = "pi-roam server"
+working_directory = "~"
+environment = { PATH = "%h/.local/bin:%h/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin" }
+exec_start = '''/bin/sh -c 'fqdn=$$(tailscale status --self --json | jq -r .Self.DNSName) && [ "$$fqdn" != null ] && exec pi-roam server --public-host "$${fqdn%.}:8799"''''
+restart = "always"
+restart_sec = "5"
+start = false
+
 [bootstrap.linux.systemd.units.pi-roam-tailscale]
 description = "Tailscale Serve - pi-roam on port 8799"
+after = ["dev.mise.pi-roam.service"]
+wants = ["dev.mise.pi-roam.service"]
 exec_start = "/usr/bin/tailscale serve --yes --https=8799 http://127.0.0.1:8799"
 restart = "always"
 restart_sec = "5"
