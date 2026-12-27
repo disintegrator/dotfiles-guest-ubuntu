@@ -135,6 +135,13 @@ restart = "always"
 restart_sec = "5"
 start = false
 
+[bootstrap.linux.systemd.units.pi-roam-tailscale]
+description = "Tailscale Serve - pi-roam on port 8799"
+exec_start = "/usr/bin/tailscale serve --yes --https=8799 http://127.0.0.1:8799"
+restart = "always"
+restart_sec = "5"
+start = false
+
 # Go leaves go-build* dirs in GOTMPDIR (~/.cache/go-tmp, set in ~/.config/go/env)
 # when `go run` / `go test` is killed. Sweep anything older than a day.
 [bootstrap.linux.systemd.units.go-tmp-clean]
