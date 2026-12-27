@@ -346,6 +346,7 @@ start_services() {
     dev.mise.opencode-tailscale.service
     dev.mise.paseo-tailscale.service
     dev.mise.pitchfork-tailscale.service
+    dev.mise.pi-roam-tailscale.service
   )
   if systemctl --user start "${units[@]}"; then
     info "Started systemd user units" units "${units[*]}"
@@ -405,6 +406,7 @@ print_tailscale() {
     kv "Paseo"    "https://${fqdn}"
     kv "OpenCode" "https://${fqdn}:49374"
     kv "Pitchfork" "https://${fqdn}:3120"
+    kv "pi-roam"  "https://${fqdn}:8799"
     echo
     heading "SSH (Tailscale SSH, no keys needed)"
     kv "" "ssh ${USER}@${host}"
