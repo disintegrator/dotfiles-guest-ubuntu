@@ -32,6 +32,30 @@ APT::Install-Recommends "false";
 APT::Install-Suggests "false";
 """
 
+# Login MOTD: the same summary the bootstrap task ends with. pam_motd runs this
+# as root on every login (sshd, console and Tailscale SSH alike), so it drops
+# to the owning user to reach their systemd manager and the mise shims.
+[bootstrap.files."/etc/update-motd.d/60-devbox"]
+owner = "root"
+group = "root"
+mode = "0755"
+template = true
+content = '''
+#!/bin/sh
+# Managed by mise: [bootstrap.files] in {{ config_root }}/config.toml.
+user="{{ env.USER }}"
+home="{{ env.HOME }}"
+script="{{ config_root }}/tasks/status.sh"
+[ -x "$script" ] || exit 0
+uid=$(id -u "$user" 2>/dev/null) || exit 0
+cd "$home" 2>/dev/null || exit 0
+timeout 5 runuser -u "$user" -- env \
+  HOME="$home" USER="$user" TERM=xterm-256color CLICOLOR_FORCE=1 \
+  XDG_RUNTIME_DIR="/run/user/$uid" \
+  PATH="$home/.local/share/mise/shims:$home/.local/bin:/usr/local/bin:/usr/bin:/bin" \
+  "$script" 2>/dev/null || true
+'''
+
 [bootstrap.apt.sources.chrome]
 uris = "https://dl.google.com/linux/chrome/deb/"
 suites = "stable"
@@ -113,8 +137,13 @@ restart = "always"
 restart_sec = "5"
 start = false
 
+# The dev.mise.<name>-tailscale units are the list of services: tasks/status.sh
+# (the bootstrap summary, the login MOTD and 'mise run status') and
+# start_services in tasks/bootstrap.sh both read it from systemd. Keep each
+# description as "Tailscale Serve - <Label>", since the label is shown as is,
+# and name the unit a serve fronts dev.mise.<name> so its state is shown too.
 [bootstrap.linux.systemd.units.opencode-tailscale]
-description = "Tailscale Serve - OpenCode HTTPS on port 49374"
+description = "Tailscale Serve - OpenCode"
 after = ["dev.mise.opencode.service"]
 wants = ["dev.mise.opencode.service"]
 exec_start = "/usr/bin/tailscale serve --yes --https=49374 http://127.0.0.1:49374"
@@ -132,7 +161,7 @@ restart_sec = "5"
 start = false
 
 [bootstrap.linux.systemd.units.pitchfork-tailscale]
-description = "Tailscale Serve - Pitchfork web UI on port 3120"
+description = "Tailscale Serve - Pitchfork"
 exec_start = "/usr/bin/tailscale serve --yes --https=3120 http://127.0.0.1:3120"
 restart = "always"
 restart_sec = "5"
@@ -152,7 +181,7 @@ restart_sec = "5"
 start = false
 
 [bootstrap.linux.systemd.units.pi-roam-tailscale]
-description = "Tailscale Serve - pi-roam on port 8799"
+description = "Tailscale Serve - pi-roam"
 after = ["dev.mise.pi-roam.service"]
 wants = ["dev.mise.pi-roam.service"]
 exec_start = "/usr/bin/tailscale serve --yes --https=8799 http://127.0.0.1:8799"

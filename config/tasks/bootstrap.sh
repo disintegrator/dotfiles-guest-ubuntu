@@ -338,18 +338,24 @@ paseo_post() {
 paseo_post
 
 # Units are declared with `start = false` because their binaries come from
-# [tools], which mise installs after it writes the units. Start them here.
+# [tools], which mise installs after it writes the units. Start them here:
+# every Tailscale Serve unit (dev.mise.<name>-tailscale) and the unit it
+# fronts (dev.mise.<name>), when there is one. tasks/status.sh reads the same
+# set, so a new service only needs its units in config.toml.
 start_services() {
-  local units=(
-    dev.mise.opencode.service
-    dev.mise.paseo.service
-    dev.mise.opencode-tailscale.service
-    dev.mise.paseo-tailscale.service
-    dev.mise.pitchfork-tailscale.service
-    dev.mise.pi-roam.service
-    dev.mise.pi-roam-tailscale.service
-  )
-  if systemctl --user start "${units[@]}"; then
+  local units=() unit backing
+  while read -r unit _; do
+    [[ -n $unit ]] || continue
+    backing=${unit%-tailscale.service}.service
+    if [[ $(systemctl --user show "$backing" -p LoadState --value 2>/dev/null) == loaded ]]; then
+      units+=("$backing")
+    fi
+    units+=("$unit")
+  done < <(systemctl --user list-unit-files 'dev.mise.*-tailscale.service' --no-legend --plain 2>/dev/null)
+
+  if [[ ${#units[@]} -eq 0 ]]; then
+    warn "No Tailscale Serve units found to start"
+  elif systemctl --user start "${units[@]}"; then
     info "Started systemd user units" units "${units[*]}"
   else
     err "Failed to start systemd user units" units "${units[*]}"
@@ -388,32 +394,9 @@ harness_logins() {
 }
 harness_logins
 
-print_tailscale() {
-  if ! status=$(tailscale status --self --json 2>/dev/null); then
-    err "Expected Tailscale to be running but it was not. Boostrap script may be broken."
-    return
-  fi
-
-  fqdn=$(jq -r '.Self.DNSName | rtrimstr(".")' <<<"$status")
-  ipv4=$(jq -r '.TailscaleIPs[] | select(test("^[0-9.]+$"))' <<<"$status")
-  host=${fqdn%%.*}
-
-  {
-    heading "Tailscale node"
-    kv "name" "$fqdn"
-    kv "ipv4" "$ipv4"
-    echo
-    heading "Bookmark these"
-    kv "Paseo"    "https://${fqdn}"
-    kv "OpenCode" "https://${fqdn}:49374"
-    kv "Pitchfork" "https://${fqdn}:3120"
-    kv "pi-roam"  "https://${fqdn}:8799"
-    echo
-    heading "SSH (Tailscale SSH, no keys needed)"
-    kv "" "ssh ${USER}@${host}"
-  } | gum style --border rounded --border-foreground "$pink" --padding "1 2"
-}
-print_tailscale
+# The node, its services with their live state and URLs, and how to SSH in.
+# The same script prints the login MOTD and backs 'mise run status'.
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/status.sh" || true
 
 # Last step: reboot if something above set reboot_needed, but only with
 # approval. Today the only trigger is tmp_on_disk: masking tmp.mount takes
