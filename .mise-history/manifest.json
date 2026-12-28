@@ -76,6 +76,7 @@
     "config/dotfiles/go": 509,
     "config/tasks": 509,
     "config/tasks/bootstrap.sh": 500,
+    "config/tasks/status.sh": 509,
     "home/.aliases.sh": 436,
     "home/.config": 509,
     "home/.config/atuin": 509,
