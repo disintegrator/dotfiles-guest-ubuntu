@@ -22,6 +22,16 @@ compile = false
 [settings.self_update]
 auto = true
 
+# The iron-proxy placeholders in tasks/bootstrap.sh look like credentials to the
+# scan that runs before history is published. They are not: the host swaps them
+# for the real tokens (see proxy_setup). Add any new placeholder here.
+[settings.history]
+allow_secret_values = [
+  "__secret_gcloud_token",
+  "__secret_github_token",
+  "__secret_openrouter_key",
+]
+
 [bootstrap.files."/etc/apt/apt.conf.d/99-no-recommends"]
 phase = "pre-packages"
 owner = "root"
