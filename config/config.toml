@@ -257,6 +257,7 @@ neovim = { version = "0.13.0", auto_update = true }
 node = { version = "lts", auto_update = true }
 "npm:@getpaseo/cli" = { version = "0.22.4", auto_update = true }
 opencode = { version = "2.6.7", version_prefix = "v", auto_update = true }
+"packslip:github.com/disintegrator/raven" = "0.0.12"
 pitchfork = { version = "2.41.0", workflow = "release.yml@refs/heads/main", auto_update = true }
 ripgrep = { version = "16.0.0", auto_update = true }
 starship = { version = "1.28.1", auto_update = true }
