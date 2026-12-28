@@ -27,7 +27,6 @@ auto = true
 # for the real tokens (see proxy_setup). Add any new placeholder here.
 [settings.history]
 allow_secret_values = [
-  "__secret_gcloud_token",
   "__secret_github_token",
   "__secret_openrouter_key",
 ]
@@ -230,9 +229,9 @@ unit = "go-tmp-clean"
 "~/.config/go/env" = { source = "dotfiles/go/env.tera", mode = "template" }
 
 # Once the iron-proxy gateway is configured (proxy_setup in tasks/bootstrap.sh),
-# installs from GitHub and Google (most of these, gcloud included) need ets-iron
-# running on the host. "CONNECT tunnel failed, response 403" means it is down:
-# start it there, nothing in this guest needs changing.
+# installs from GitHub (most of these) need ets-iron running on the host.
+# "CONNECT tunnel failed, response 403" means it is down: start it there,
+# nothing in this guest needs changing.
 [tools]
 atuin = { version = "18.29.0", auto_update = true }
 aube = { version = "2.14.0", workflow = ["release-plz.yml@refs/heads/main", "release.yml@refs/heads/main"], auto_update = true }
@@ -242,9 +241,8 @@ claude = { version = "2.1.358", auto_update = true }
 eza = { version = "0.23.5", auto_update = true }
 fd = { version = "10.5.2", auto_update = true }
 # Google Cloud SDK: gcloud, gsutil and bq. The Linux archives bundle their own
-# Python. It never holds a Google credential: proxy_setup in tasks/bootstrap.sh
-# points it at placeholders that iron-proxy swaps on the host.
-gcloud = { version = "596.0.2", auto_update = true }
+# Python.
+gcloud = { version = "latest", auto_update = true }
 gh = { version = "2.108.0", auto_update = true }
 "github:dalance/procs" = { version = "0.14.12", auto_update = true }
 "github:max-sixty/worktrunk" = { version = "0.85.1", auto_update = true }
