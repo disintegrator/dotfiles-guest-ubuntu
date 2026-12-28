@@ -395,8 +395,9 @@ harness_logins() {
 harness_logins
 
 # The node, its services with their live state and URLs, and how to SSH in.
-# The same script prints the login MOTD and backs 'mise run status'.
-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/status.sh" || true
+# The same script prints the login MOTD and backs 'mise run status'. --wait
+# gives the units started above time to come up before their state is read.
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/status.sh" --wait 30 || true
 
 # Last step: reboot if something above set reboot_needed, but only with
 # approval. Today the only trigger is tmp_on_disk: masking tmp.mount takes
