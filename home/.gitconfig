@@ -1,5 +1,6 @@
 [core]
 	pager = hunk pager
+	excludesFile = /home/disintegrator/.gitignore_global
 [diff]
 	tool = hunk
 [difftool "hunk"]
