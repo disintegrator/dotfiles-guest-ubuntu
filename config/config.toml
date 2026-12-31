@@ -234,7 +234,7 @@ unit = "go-tmp-clean"
 # "CONNECT tunnel failed, response 403" means it is down: start it there,
 # nothing in this guest needs changing.
 [tools]
-atuin = { version = "18.29.0", auto_update = true }
+atuin = { version = "18.30.0", auto_update = true }
 aube = { version = "2.14.0", workflow = ["release-plz.yml@refs/heads/main", "release.yml@refs/heads/main"], auto_update = true }
 bat = { version = "0.27.0", auto_update = true }
 btop = { version = "1.4.8", auto_update = true }
@@ -256,7 +256,7 @@ neovim = { version = "0.13.0", auto_update = true }
 node = { version = "lts", auto_update = true }
 "npm:@getpaseo/cli" = { version = "0.23.2", auto_update = true }
 opencode = { version = "2.7.0", version_prefix = "v", auto_update = true }
-"packslip:github.com/disintegrator/raven" = { version = "0.0.13", auto_update = true }
+"packslip:github.com/disintegrator/raven" = { version = "0.0.14", auto_update = true }
 pitchfork = { version = "2.42.0", workflow = "release.yml@refs/heads/main", auto_update = true }
 ripgrep = { version = "16.0.0", auto_update = true }
 starship = { version = "1.28.1", auto_update = true }
